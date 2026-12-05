@@ -12,21 +12,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$kitRoot = $null
-foreach ($candidate in @(
-        (Join-Path $PSScriptRoot 'ios-safari-remote-debug-kit')
-        (Join-Path (Split-Path $PSScriptRoot) 'ios-safari-remote-debug-kit')
-    )) {
-    if (Test-Path (Join-Path $candidate 'src\generate.ps1')) {
-        $kitRoot = $candidate
-        break
-    }
-}
-$generate = if ($kitRoot) { Join-Path $kitRoot 'src\generate.ps1' } else { $null }
-if (-not $generate) {
+$kitRoot = @(
+    (Join-Path $PSScriptRoot 'ios-safari-remote-debug-kit')
+    (Join-Path (Split-Path $PSScriptRoot) 'ios-safari-remote-debug-kit')
+) | Where-Object { Test-Path (Join-Path $_ 'src\generate.ps1') } | Select-Object -First 1
+if (-not $kitRoot) {
     Write-Host "Missing kit. Clone into env_setup\ign\ios-safari-remote-debug-kit first."
     exit 1
 }
+$generate = Join-Path $kitRoot 'src\generate.ps1'
 
 Write-Host "Running generate.ps1 (iOSVersion=$iOSVersion)..."
 $params = @{

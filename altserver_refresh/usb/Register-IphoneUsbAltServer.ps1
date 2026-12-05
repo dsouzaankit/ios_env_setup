@@ -76,16 +76,17 @@ if ($Unregister) {
     Write-Host 'Stopped any leftover Watch-IphoneUsbAltServer / wscript processes.'
     if (Get-Command Unregister-VpnMulticastRouteTask -ErrorAction SilentlyContinue) {
         $removed = $false
-        try { $removed = [bool](Unregister-VpnMulticastRouteTask) } catch { $removed = $false }
-        if ($removed) {
-            Write-Host 'Removed scheduled task: IosEnv-Vpn-RemoveMulticast (and old Clash name if present)'
-        } elseif (Get-Command Start-VpnMulticastRegisterTaskElevated -ErrorAction SilentlyContinue) {
+        try { $removed = [bool](Unregister-VpnMulticastRouteTask) } catch {}
+        if (-not $removed -and (Get-Command Start-VpnMulticastRegisterTaskElevated -ErrorAction SilentlyContinue)) {
             try {
                 [void](Start-VpnMulticastRegisterTaskElevated -Unregister)
-                Write-Host 'Removed scheduled task: IosEnv-Vpn-RemoveMulticast (and old Clash name if present)'
+                $removed = $true
             } catch {
                 Write-Warning ("Could not remove elevated multicast task: {0}" -f $_.Exception.Message)
             }
+        }
+        if ($removed) {
+            Write-Host 'Removed scheduled task: IosEnv-Vpn-RemoveMulticast (and old Clash name if present)'
         }
     }
     exit 0
