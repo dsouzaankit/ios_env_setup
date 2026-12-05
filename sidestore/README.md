@@ -95,6 +95,50 @@ SideStore registers a Shortcuts action (**Refresh All Apps**). Community setup (
 2. Run the shortcut once manually; grant **Always Allow** on every permission prompt.
 3. **Automation** → **Personal Automation** → e.g. **Time of Day** (daily or 2×/week) or **Is Charging** → **Run Shortcut** → pick that shortcut → **Run Immediately** (Ask Before Running **off**).
 
+#### Refresh on the first Wi‑Fi join of the day
+
+iOS has no "once a day" option for automations, so the shortcut checks a date file itself: it refreshes on the first Wi‑Fi join of the day and exits right away on the later ones. It writes the date only **after** a successful refresh, so if a refresh fails (phone locked, VPN not up yet) the next Wi‑Fi join tries again.
+
+**Shortcut** `SideStore Daily Refresh` (Shortcuts → **+**):
+
+1. **Format Date**: *Current Date*, Date Format **Custom** `yyyy-MM-dd`, Time Format **None** → **Set Variable** *Today*.
+2. **Get File** from the **Shortcuts** folder, path `sidestore_last_refresh.txt`, **Error If Not Found** off → **Get Text from Input** (an If can only compare text, not a file).
+3. **If** *Text* **is** *Today*: **Stop This Shortcut**. **End If**.
+4. **Get Network Details** → Wi‑Fi → **Network Name**. **If** it **does not have any value**: **Stop This Shortcut** (a Wi‑Fi join that dropped right away, or a run on cellular). **End If**.
+5. **LocalDevVPN → Control LocalDevVPN** (the app's own action; operation **enable**). Or **Set VPN** → **Connect** → *LocalDevVPN*. Then **Wait** 10–15 s so the tunnel is up before the refresh.
+6. **SideStore → Refresh All Apps** (or **Run Shortcut** → an existing refresh shortcut; leave its output named *Shortcut Result*).
+7. **Text** containing only the *Today* variable (no spaces or new line) → **Save File** with that *Text* as input (newer iOS offers only file-type inputs, so a bare variable isn't selectable; text is saved as a `.txt` file) → **Ask Where to Save** off, **Subpath** `sidestore_last_refresh.txt`, **Overwrite If File Exists** on.
+8. Optional: **Set VPN → Disconnect** *LocalDevVPN*.
+
+Run it once by hand and choose **Always Allow** on every prompt (file access, VPN, SideStore). Check that Files → iCloud Drive → Shortcuts → `sidestore_last_refresh.txt` holds today's date, then run it again: it should stop at once. To force a refresh on the same day, delete that file.
+
+**If it refreshes on every run** (first two seen here, Dec 2026):
+
+| Mistake | Fix |
+|---------|-----|
+| **Get File** reads another folder (e.g. **Downloads**) | **Save File** with Ask Where to Save off always writes to iCloud Drive → **Shortcuts**, so point **Get File** at **Shortcuts** too. |
+| **Save File** input is an action's output renamed *Today* (e.g. the Run Shortcut result) instead of the *Today* variable | The file gets that output (usually empty), never the date. Use the **Text** action from step 7, and rename the other output back. |
+| An older automation runs the plain refresh shortcut | It has no date check: delete it or point it at this shortcut. |
+
+**Exported copies** in [`shortcuts/`](shortcuts/): `Once-a-day.shortcut` (this shortcut as built here: date file `last_refresh.txt`, calls *SideStore Refresh* instead of steps 5–6) and `SideStore Refresh.shortcut` (LocalDevVPN **Control LocalDevVPN** → SideStore **Refresh All Apps** → Control LocalDevVPN **disable**). Same shortcuts as iCloud links (Dec 5, 2026; work only while sharing stays on): [SideStore Refresh](https://www.icloud.com/shortcuts/32b4582313e64d76a958f71a94aec724), [Once-a-day](https://www.icloud.com/shortcuts/37c52ddec9e245ffa580626e59f30d37). On a phone: put both files in iCloud Drive → tap each in Files → **Add Shortcut** (or open the links) — import *SideStore Refresh* first, so the Run Shortcut step finds it by name → open each and re-pick anything shown blank (SideStore's action is tied to the SideStore build's team ID, `com.SideStore.SideStore.<team>`, so on another Apple ID re-add **Refresh All Apps**) → run once by hand for the **Always Allow** prompts.
+
+To update the copies: Shortcuts → long-press the shortcut → **Share** → **Options** → **Anyone** (signed, imports on any iPhone) → **Save to Files** → iCloud Drive; on the PC copy from `%USERPROFILE%\iCloudDrive` into `shortcuts/` (if a file is missing or stale there, run [`..\icloud\Sync-iCloudDrive.ps1`](../icloud/README.md)). iCloud links (**Copy iCloud Link**) work too, but only while sharing stays on.
+
+**Automations can't be exported** and don't sync through iCloud; only a full iPhone backup restores them. Re-create them from the steps below.
+
+**Automation** (Shortcuts → Automation → **+**):
+
+- **Wi‑Fi** → **Network: Any Network** (or just your home network) → **Run Immediately**, **Notify When Run** off → **Run Shortcut** → *SideStore Daily Refresh*.
+- Optional fallback with the same shortcut: **Time of Day** (e.g. 22:00 daily) or **Charger: Is Connected**. The date check keeps it to one refresh a day, whichever trigger comes first.
+
+| Caveat | Detail |
+|--------|--------|
+| Refresh **fails** → no date written | SideStore's **Refresh All Apps** throws an error when any app fails (`RefreshAllAppsIntent.swift`, SideStore `develop`, read Dec 2026), and an error inside a **Run Shortcut** stops the calling shortcut too, so **Save File** never runs and the next trigger retries. LocalDevVPN is then left connected (the disable step is skipped). |
+| Refresh runs **> 27 s** → date written early | The action then asks to **continue in SideStore** (needs the phone unlocked; locked → error, no date) and reports success at once; the refresh finishes in the app and a failure shows only as a SideStore notification. The date is already saved, so the next try is tomorrow. |
+| Fires on **join** only | Staying on the same Wi‑Fi all day does not trigger it; the fallback triggers cover that. |
+| Phone is often **locked** at a Wi‑Fi join | Refresh tends to fail when locked; no date is written, so the next join or fallback retries. |
+| Daily is more than needed | Profiles last 7 days; daily refreshes reuse the same app IDs. Since the [503 incident](#apple-id-sign-in-fails-with-http-503-since-2026-11-20) each refresh is an Apple sign-in, so if errors start, let the shortcut skip a few days (e.g. write the date even on failure, or check `>= 2 days`) instead of retrying on every join. |
+
 Official SideStore docs still say: Wi‑Fi + LocalDevVPN on, then tap **7 DAYS** / refresh in My Apps ([install](https://docs.sidestore.io/docs/installation/install), [FAQ](https://docs.sidestore.io/docs/faq) — background refresh is mentioned; Shortcuts scheduling is not the primary guide).
 
 | Caveat | Detail |
