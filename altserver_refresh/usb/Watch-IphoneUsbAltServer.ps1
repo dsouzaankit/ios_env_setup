@@ -106,29 +106,7 @@ function Invoke-UsbAltServerChild {
         [Parameter(Mandatory = $true)][string] $ScriptPath,
         [string[]] $ExtraArgs = @()
     )
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    $code = 0
-    try {
-        & $PwshExe -NoProfile -ExecutionPolicy Bypass -File $ScriptPath -NoWaitEnter @ExtraArgs 2>&1 |
-            ForEach-Object {
-                $s = [string]$_
-                Write-Host $s
-                try { Add-Content -LiteralPath $LogFile -Value $s -Encoding UTF8 } catch {}
-            }
-        if ($null -ne $LASTEXITCODE) { $code = [int]$LASTEXITCODE }
-    } catch {
-        $msg = [string]$_.Exception.Message
-        if ($msg -match 'PHONE_PC_SUBNET_EXIT:(\d+)') {
-            return [int]$Matches[1]
-        }
-        if ($msg -match 'ALTSERVER_EXIT:(\d+)') { return [int]$Matches[1] }
-        Write-UsbLog ("{0} threw: {1}" -f (Split-Path -Leaf $ScriptPath), $msg)
-        return 1
-    } finally {
-        $ErrorActionPreference = $prev
-    }
-    return (Get-IosAltStorePrepExitCode $code)
+    return (Get-IosAltStorePrepExitCode (Invoke-IosAltStorePrepChild -PwshExe $PwshExe -ScriptPath $ScriptPath -ExtraArgs $ExtraArgs -LogFile $LogFile))
 }
 
 function Invoke-UsbAltServerPrep {

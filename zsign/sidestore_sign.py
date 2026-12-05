@@ -47,6 +47,14 @@ SYSLOG_RE = re.compile(
     re.IGNORECASE)
 
 
+async def close_quietly(lockdown) -> None:
+    """Close a lockdown client, ignoring any error (and a hang, after 5 s)."""
+    try:
+        await asyncio.wait_for(lockdown.close(), 5)
+    except BaseException:  # noqa: BLE001
+        pass
+
+
 class InstallTrace:
     """Timed lines in TRACE_PATH. Never raises: tracing must not break an install."""
 
@@ -110,10 +118,7 @@ async def capture_syslog(trace: InstallTrace) -> None:
         trace.write(f"phone log capture stopped: {type(exc).__name__}: {exc}")
     finally:
         if lockdown is not None:
-            try:
-                await asyncio.wait_for(lockdown.close(), 5)
-            except BaseException:  # noqa: BLE001
-                pass
+            await close_quietly(lockdown)
 
 
 def is_no_device(message: str) -> bool:
@@ -130,10 +135,7 @@ async def resolve_bundle_id(want: str, display_name: str = "") -> str | None:
         async with InstallationProxyService(lockdown=lockdown) as iproxy:
             apps = await iproxy.get_apps(application_type="User")
     finally:
-        try:
-            await lockdown.close()
-        except Exception:  # noqa: BLE001
-            pass
+        await close_quietly(lockdown)
     if want in apps:
         return want
     for bid in apps:
@@ -220,10 +222,7 @@ async def prepare(p12: str, target: str, want: str, display_name: str = ""):
             async with MisagentService(lockdown) as mis:
                 profiles = await mis.copy_all()
         finally:
-            try:
-                await lockdown.close()
-            except Exception:  # noqa: BLE001
-                pass
+            await close_quietly(lockdown)
     except Exception as exc:  # noqa: BLE001
         msg = f"{type(exc).__name__}: {exc}"
         return ("NO_DEVICE\t" if is_no_device(msg) else "ERROR\t") + msg, None
@@ -345,10 +344,7 @@ async def install(ipa: str) -> str:
             await asyncio.wait_for(install_steps(lockdown, ipa, trace), INSTALL_TIMEOUT_S)
             trace.step("installed")
         finally:
-            try:
-                await asyncio.wait_for(lockdown.close(), 5)
-            except BaseException:  # noqa: BLE001
-                pass
+            await close_quietly(lockdown)
     except asyncio.TimeoutError:
         trace.write(f"TIMEOUT after {INSTALL_TIMEOUT_S} s; last step: {trace.last}")
         return (f"INSTALL_FAILED\tthe phone's installer did not finish within {INSTALL_TIMEOUT_S} s "
@@ -371,10 +367,9 @@ async def install(ipa: str) -> str:
 async def sign_install(ipa: str, zsign: str, p12: str, target: str, work: str, want: str,
                        display_name: str = "") -> int:
     line, ctx = await prepare(p12, target, want, display_name)
-    if ctx is None:
-        print(line)
-        return 1
     print(line)
+    if ctx is None:
+        return 1
     os.makedirs(work, exist_ok=True)
     prov = os.path.join(work, "app.mobileprovision")
     out = os.path.join(work, "signed.ipa")

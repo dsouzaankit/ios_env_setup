@@ -62,6 +62,23 @@ function Get-AltServerUnhealthyReason {
     return $null
 }
 
+function New-AltServerResult {
+    param([string] $Path, [bool] $Running = $false, [bool] $Started = $false)
+    return [pscustomobject]@{
+        Installed = [bool]$Path
+        Running   = $Running
+        Path      = $(if ($Path) { $Path } else { $null })
+        Started   = $Started
+    }
+}
+
+function Write-AltServerNotInstalled {
+    param([string] $Headline)
+    Write-Host ""
+    Write-Host $Headline -ForegroundColor Yellow
+    Write-Host 'Install AltServer: https://altstore.io' -ForegroundColor Yellow
+}
+
 function Test-AltServerRunning {
     return [string]::IsNullOrWhiteSpace((Get-AltServerUnhealthyReason))
 }
@@ -134,53 +151,25 @@ function Start-AltServer {
 
     $path = Get-AltServerPath
     if (-not $path) {
-        Write-Host ""
-        Write-Host '[altserver] NOT INSTALLED - cannot start it.' -ForegroundColor Yellow
-        Write-Host 'Install AltServer: https://altstore.io' -ForegroundColor Yellow
-        return [pscustomobject]@{
-            Installed = $false
-            Running   = $false
-            Path      = $null
-            Started   = $false
-        }
-    }
-
-    if ($ForceRestart -and (@(Get-AltServerProcess).Count -gt 0)) {
-        Write-Host '[altserver] Restarting so Bonjour re-advertises this PC Wi-Fi address...'
-        if (-not (Stop-AltServer)) {
-            Write-Warning '[altserver] Could not exit the existing AltServer process(es).'
-            return [pscustomobject]@{
-                Installed = $true
-                Running   = $false
-                Path      = $path
-                Started   = $false
-            }
-        }
+        Write-AltServerNotInstalled '[altserver] NOT INSTALLED - cannot start it.'
+        return (New-AltServerResult)
     }
 
     if (-not $ForceRestart -and (Test-AltServerRunning)) {
         Write-Host "[altserver] Already running (tray): $path"
         Write-Host '[altserver] If the icon is missing, check the hidden-icons overflow (^).' -ForegroundColor DarkGray
-        return [pscustomobject]@{
-            Installed = $true
-            Running   = $true
-            Path      = $path
-            Started   = $false
-        }
+        return (New-AltServerResult -Path $path -Running $true)
     }
 
-    $reason = Get-AltServerUnhealthyReason
-    $hadProcess = @(Get-AltServerProcess).Count -gt 0
-    if ($hadProcess) {
-        Write-Host ("[altserver] {0} - stopping and relaunching so the tray icon appears." -f $reason) -ForegroundColor Yellow
+    if (@(Get-AltServerProcess).Count -gt 0) {
+        if ($ForceRestart) {
+            Write-Host '[altserver] Restarting so Bonjour re-advertises this PC Wi-Fi address...'
+        } else {
+            Write-Host ("[altserver] {0} - stopping and relaunching so the tray icon appears." -f (Get-AltServerUnhealthyReason)) -ForegroundColor Yellow
+        }
         if (-not (Stop-AltServer)) {
             Write-Warning '[altserver] Could not exit the existing AltServer process(es).'
-            return [pscustomobject]@{
-                Installed = $true
-                Running   = $false
-                Path      = $path
-                Started   = $false
-            }
+            return (New-AltServerResult -Path $path)
         }
     }
 
@@ -190,12 +179,7 @@ function Start-AltServer {
         $how = Start-AltServerInteractive -FilePath $path
     } catch {
         Write-Warning "[altserver] Start failed: $($_.Exception.Message)"
-        return [pscustomobject]@{
-            Installed = $true
-            Running   = $false
-            Path      = $path
-            Started   = $false
-        }
+        return (New-AltServerResult -Path $path)
     }
     Write-Host ("[altserver] Launch method: {0}" -f $how) -ForegroundColor DarkGray
 
@@ -215,12 +199,7 @@ function Start-AltServer {
             Write-Warning '[altserver] Process not seen yet; continuing anyway'
         }
     }
-    return [pscustomobject]@{
-        Installed = $true
-        Running   = $running
-        Path      = $path
-        Started   = $true
-    }
+    return (New-AltServerResult -Path $path -Running $running -Started $true)
 }
 
 function Write-AltServerNotice {
@@ -232,15 +211,8 @@ function Write-AltServerNotice {
 
     $path = Get-AltServerPath
     if (-not $path) {
-        Write-Host ""
-        Write-Host '[altserver] NOT INSTALLED on this PC.' -ForegroundColor Yellow
-        Write-Host 'Install AltServer: https://altstore.io' -ForegroundColor Yellow
-        return [pscustomobject]@{
-            Installed = $false
-            Running   = $false
-            Path      = $null
-            Started   = $false
-        }
+        Write-AltServerNotInstalled '[altserver] NOT INSTALLED on this PC.'
+        return (New-AltServerResult)
     }
 
     $running = Test-AltServerRunning
@@ -268,10 +240,5 @@ function Write-AltServerNotice {
             Write-Host '[altserver] Needed for AltStore refresh (free / Personal Team installs expire in ~7 days).' -ForegroundColor DarkYellow
         }
     }
-    return [pscustomobject]@{
-        Installed = $true
-        Running   = $running
-        Path      = $path
-        Started   = $started
-    }
+    return (New-AltServerResult -Path $path -Running $running -Started $started)
 }

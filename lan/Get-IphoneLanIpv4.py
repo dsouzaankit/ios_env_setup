@@ -719,6 +719,20 @@ def _mac_arp_ipv4(mac: str, pc_ips: list[str]) -> str | None:
     return None
 
 
+def _print_result(phone: dict[str, str], ip: str | None, source: str, associated: bool | None) -> None:
+    """The one JSON line on stdout that Invoke-PhonePcSubnetIfNeeded.ps1 reads."""
+    print(json.dumps({
+        "ok": bool(ip),
+        "ip": ip,
+        "deviceName": phone["name"],
+        "udid": phone["udid"],
+        "source": source,
+        "wifiLockdownJustSet": False,
+        "wifiPowerJustSet": False,
+        "wifiAssociated": associated,
+    }, ensure_ascii=True))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="USB iPhone Wi-Fi IPv4 via the network monitor, else pcapd")
     parser.add_argument(
@@ -753,16 +767,7 @@ def main() -> int:
         _log(f"Network monitor failed: {type(exc).__name__}: {exc}")
         nm_ip = None
     if nm_ip:
-        print(json.dumps({
-            "ok": True,
-            "ip": nm_ip,
-            "deviceName": phone["name"],
-            "udid": phone["udid"],
-            "source": "usb-dvt-netmon",
-            "wifiLockdownJustSet": False,
-            "wifiPowerJustSet": False,
-            "wifiAssociated": True,
-        }, ensure_ascii=True))
+        _print_result(phone, nm_ip, "usb-dvt-netmon", True)
         return 0
     # No Wi-Fi traffic (idle, or a Wi-Fi with no gateway): the phone's Wi-Fi hardware address over USB,
     # looked up among this PC's neighbours. Exact when the phone shares a network with this PC.
@@ -775,31 +780,12 @@ def main() -> int:
         _log(f"No TCP over Wi-Fi - looking up the phone's Wi-Fi address {mac} on this PC's network(s)...")
         arp_ip = _mac_arp_ipv4(mac, _pc_ipv4s())
         if arp_ip:
-            print(json.dumps({
-                "ok": True,
-                "ip": arp_ip,
-                "deviceName": phone["name"],
-                "udid": phone["udid"],
-                "source": "usb-mac-arp",
-                "wifiLockdownJustSet": False,
-                "wifiPowerJustSet": False,
-                "wifiAssociated": True,
-            }, ensure_ascii=True))
+            _print_result(phone, arp_ip, "usb-mac-arp", True)
             return 0
     _log("Not found by address either (phone on another network, or on no Wi-Fi) - falling back to pcapd.")
     _log("USB pcapd on en0 (up to two ~8s captures)...")
     usb_ip, assoc, usb_note = _usb_wifi_ipv4(phone.get("udid") or "")
-    payload = {
-        "ok": bool(usb_ip),
-        "ip": usb_ip,
-        "deviceName": phone["name"],
-        "udid": phone["udid"],
-        "source": "usb-pcapd",
-        "wifiLockdownJustSet": False,
-        "wifiPowerJustSet": False,
-        "wifiAssociated": assoc.get("associated"),
-    }
-    print(json.dumps(payload, ensure_ascii=True))
+    _print_result(phone, usb_ip, "usb-pcapd", assoc.get("associated"))
     if usb_ip:
         return 0
 

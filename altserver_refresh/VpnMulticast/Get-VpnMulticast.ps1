@@ -64,6 +64,22 @@ function Get-VpnMulticastPwshExe {
     return "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 }
 
+# Starts pwsh elevated (UAC) on a script in this folder. Returns the process; throws if it did not start.
+function Start-VpnElevatedScript {
+    param(
+        [Parameter(Mandatory = $true)][string] $ScriptPath,
+        [string] $ExtraArgs = ''
+    )
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = Get-VpnMulticastPwshExe
+    $psi.Arguments = ("-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`" $ExtraArgs").TrimEnd()
+    $psi.UseShellExecute = $true
+    $psi.Verb = 'runas'
+    $p = [System.Diagnostics.Process]::Start($psi)
+    if ($null -eq $p) { throw 'elevated process did not start' }
+    return $p
+}
+
 function Start-VpnMulticastRegisterTaskElevated {
     param([switch] $Unregister)
     $reg = Get-VpnMulticastRegisterTaskScript
@@ -78,16 +94,7 @@ function Start-VpnMulticastRegisterTaskElevated {
         return Register-VpnMulticastRouteTask
     }
     Write-Host '[mdns] UAC once to register IosEnv-Vpn-RemoveMulticast (highest; not every USB plug-in)...'
-    $pwsh = Get-VpnMulticastPwshExe
-    $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$reg`""
-    if ($Unregister) { $arg = "$arg -Unregister" }
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $pwsh
-    $psi.Arguments = $arg
-    $psi.UseShellExecute = $true
-    $psi.Verb = 'runas'
-    $p = [System.Diagnostics.Process]::Start($psi)
-    if ($null -eq $p) { throw 'elevated process did not start' }
+    $p = Start-VpnElevatedScript -ScriptPath $reg -ExtraArgs $(if ($Unregister) { '-Unregister' } else { '' })
     if (-not $p.WaitForExit(120000)) {
         throw 'elevated register still running after 120s'
     }
@@ -180,12 +187,21 @@ function Get-MihomoTunInterfaceIndexes {
     return @($idxs.ToArray())
 }
 
-function Test-MihomoMulticastRoutePresent {
-    foreach ($idx in @(Get-MihomoTunInterfaceIndexes)) {
-        $r = @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '224.0.0.0/4' -InterfaceIndex $idx -ErrorAction SilentlyContinue)
-        if ($r.Count -gt 0) { return $true }
+function Get-VpnMulticastRoutes {
+    param([int] $InterfaceIndex)
+    return @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '224.0.0.0/4' -InterfaceIndex $InterfaceIndex -ErrorAction SilentlyContinue)
+}
+
+function Test-VpnMulticastRouteOn {
+    param([int[]] $InterfaceIndexes)
+    foreach ($idx in @($InterfaceIndexes)) {
+        if (@(Get-VpnMulticastRoutes -InterfaceIndex $idx).Count -gt 0) { return $true }
     }
     return $false
+}
+
+function Test-MihomoMulticastRoutePresent {
+    return (Test-VpnMulticastRouteOn -InterfaceIndexes @(Get-MihomoTunInterfaceIndexes))
 }
 
 function Get-SurfsharkInterfaceIndexes {
@@ -204,11 +220,7 @@ function Get-SurfsharkInterfaceIndexes {
 }
 
 function Test-SurfsharkMulticastRoutePresent {
-    foreach ($idx in @(Get-SurfsharkInterfaceIndexes)) {
-        $r = @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '224.0.0.0/4' -InterfaceIndex $idx -ErrorAction SilentlyContinue)
-        if ($r.Count -gt 0) { return $true }
-    }
-    return $false
+    return (Test-VpnMulticastRouteOn -InterfaceIndexes @(Get-SurfsharkInterfaceIndexes))
 }
 
 function Test-LanMulticastHijackPresent {
@@ -229,14 +241,8 @@ function Start-VpnMulticastRouteElevated {
         return [pscustomobject]@{ Removed = 0; Present = $false; Elevated = $false }
     }
     Write-Host '[mdns] UAC for Remove-VpnMulticastRoute.ps1 only (companion stays unelevated)...'
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = Get-VpnMulticastPwshExe
-    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-    $psi.UseShellExecute = $true
-    $psi.Verb = 'runas'
     try {
-        $p = [System.Diagnostics.Process]::Start($psi)
-        if ($null -eq $p) { throw 'elevated process did not start' }
+        $p = Start-VpnElevatedScript -ScriptPath $script
         if (-not $p.WaitForExit(60000)) {
             Write-Warning '[mdns] Elevated route fix still running after 60s'
         }
@@ -251,62 +257,48 @@ function Start-VpnMulticastRouteElevated {
     }
 }
 
-function Invoke-MihomoRemoveMulticastRoute {
+# Drops 224.0.0.0/4 on the given interfaces (elevated only). -Name labels the log lines.
+function Remove-VpnMulticastRoutesOn {
+    param(
+        [Parameter(Mandatory = $true)][scriptblock] $GetIndexes,
+        [Parameter(Mandatory = $true)][string] $Name,
+        [Parameter(Mandatory = $true)][string] $NoAdapterMessage
+    )
     if (-not (Test-VpnProcessElevated)) {
-        return [pscustomobject]@{ Removed = 0; Present = (Test-MihomoMulticastRoutePresent); NeedElevation = $true }
+        return [pscustomobject]@{ Removed = 0; Present = (Test-VpnMulticastRouteOn -InterfaceIndexes @(& $GetIndexes)); NeedElevation = $true }
     }
-    $idxs = @(Get-MihomoTunInterfaceIndexes)
+    $idxs = @(& $GetIndexes)
     if ($idxs.Count -eq 0) {
-        Write-Host '[mdns] No Mihomo/Clash TUN IPv4 found (TUN off?).'
+        Write-Host "[mdns] $NoAdapterMessage"
         return [pscustomobject]@{ Removed = 0; Present = $false }
     }
     $removed = 0
     foreach ($idx in $idxs) {
-        $routes = @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '224.0.0.0/4' -InterfaceIndex $idx -ErrorAction SilentlyContinue)
-        foreach ($r in $routes) {
+        foreach ($r in @(Get-VpnMulticastRoutes -InterfaceIndex $idx)) {
             try {
                 Remove-NetRoute -DestinationPrefix $r.DestinationPrefix -InterfaceIndex $idx -Confirm:$false -ErrorAction Stop
                 $removed++
-                Write-Host ("[mdns] Removed 224.0.0.0/4 on if {0} ({1})" -f $idx, $r.InterfaceAlias)
+                Write-Host ("[mdns] Removed 224.0.0.0/4 on {0} if {1} ({2})" -f $Name, $idx, $r.InterfaceAlias)
             } catch {
-                Write-Warning ("[mdns] Could not remove 224.0.0.0/4 on if {0}: {1}" -f $idx, $_.Exception.Message)
+                Write-Warning ("[mdns] Could not remove 224.0.0.0/4 on {0} if {1}: {2}" -f $Name, $idx, $_.Exception.Message)
             }
         }
     }
-    $still = Test-MihomoMulticastRoutePresent
+    $still = Test-VpnMulticastRouteOn -InterfaceIndexes @(& $GetIndexes)
     if ($removed -eq 0 -and -not $still) {
-        Write-Host '[mdns] No 224.0.0.0/4 route on Mihomo (already clear).'
+        Write-Host "[mdns] No 224.0.0.0/4 route on $Name (already clear)."
     }
     return [pscustomobject]@{ Removed = $removed; Present = $still }
 }
 
+function Invoke-MihomoRemoveMulticastRoute {
+    return (Remove-VpnMulticastRoutesOn -GetIndexes { Get-MihomoTunInterfaceIndexes } -Name 'Mihomo' `
+            -NoAdapterMessage 'No Mihomo/Clash TUN IPv4 found (TUN off?).')
+}
+
 function Invoke-SurfsharkRemoveMulticastRoute {
-    if (-not (Test-VpnProcessElevated)) {
-        return [pscustomobject]@{ Removed = 0; Present = (Test-SurfsharkMulticastRoutePresent); NeedElevation = $true }
-    }
-    $idxs = @(Get-SurfsharkInterfaceIndexes)
-    if ($idxs.Count -eq 0) {
-        Write-Host '[mdns] No Surfshark IPv4 adapter (VPN off?).'
-        return [pscustomobject]@{ Removed = 0; Present = $false }
-    }
-    $removed = 0
-    foreach ($idx in $idxs) {
-        $routes = @(Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '224.0.0.0/4' -InterfaceIndex $idx -ErrorAction SilentlyContinue)
-        foreach ($r in $routes) {
-            try {
-                Remove-NetRoute -DestinationPrefix $r.DestinationPrefix -InterfaceIndex $idx -Confirm:$false -ErrorAction Stop
-                $removed++
-                Write-Host ("[mdns] Removed 224.0.0.0/4 on Surfshark if {0} ({1})" -f $idx, $r.InterfaceAlias)
-            } catch {
-                Write-Warning ("[mdns] Could not remove Surfshark 224.0.0.0/4 on if {0}: {1}" -f $idx, $_.Exception.Message)
-            }
-        }
-    }
-    $still = Test-SurfsharkMulticastRoutePresent
-    if ($removed -eq 0 -and -not $still) {
-        Write-Host '[mdns] No 224.0.0.0/4 route on Surfshark (already clear).'
-    }
-    return [pscustomobject]@{ Removed = $removed; Present = $still }
+    return (Remove-VpnMulticastRoutesOn -GetIndexes { Get-SurfsharkInterfaceIndexes } -Name 'Surfshark' `
+            -NoAdapterMessage 'No Surfshark IPv4 adapter (VPN off?).')
 }
 
 function Invoke-VpnDropDisconnectedMulticastRoutes {

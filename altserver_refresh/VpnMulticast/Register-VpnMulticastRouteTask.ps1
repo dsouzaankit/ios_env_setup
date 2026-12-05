@@ -18,17 +18,8 @@ $here = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvoca
 . (Join-Path $here 'Get-VpnMulticast.ps1')
 
 if (-not (Test-VpnProcessElevated)) {
-    $pwsh = Get-VpnMulticastPwshExe
     $self = Join-Path $here 'Register-VpnMulticastRouteTask.ps1'
-    $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$self`""
-    if ($Unregister) { $arg = "$arg -Unregister" }
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $pwsh
-    $psi.Arguments = $arg
-    $psi.UseShellExecute = $true
-    $psi.Verb = 'runas'
-    $p = [System.Diagnostics.Process]::Start($psi)
-    if ($null -eq $p) { throw 'elevated register did not start' }
+    $p = Start-VpnElevatedScript -ScriptPath $self -ExtraArgs $(if ($Unregister) { '-Unregister' } else { '' })
     $p.WaitForExit()
     exit $p.ExitCode
 }

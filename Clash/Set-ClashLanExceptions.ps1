@@ -133,14 +133,7 @@ Write-Host "[clash] profile $current, merge file $mergeUid.yaml"
 # Merge replaces lists, so carry the profile's own fake-ip-filter entries over.
 $filter = [System.Collections.Generic.List[string]]::new()
 if (Test-Path $profilePath) {
-    $inDns = $false; $inFilter = $false
-    foreach ($l in Get-Content $profilePath) {
-        if ($l -match '^\S') { $inDns = ($l -match '^dns:'); $inFilter = $false; continue }
-        if ($inDns -and $l -match '^\s{2}fake-ip-filter:') { $inFilter = $true; continue }
-        if ($inFilter) {
-            if ($l -match '^\s+-\s*(.+?)\s*$') { $filter.Add($Matches[1].Trim("'`"")) } else { $inFilter = $false }
-        }
-    }
+    foreach ($d in Get-YamlBlockList (Get-Content $profilePath) 'dns' 'fake-ip-filter') { $filter.Add($d) }
 }
 foreach ($d in '*.local', '+.local', '+.lan', 'localhost') { if (-not $filter.Contains($d)) { $filter.Add($d) } }
 foreach ($d in $RouterDomain) { $e = "+.$d"; if (-not $filter.Contains($e)) { $filter.Add($e) } }
@@ -204,10 +197,10 @@ if (Test-Path $runtimePath) {
     $rtExclude = Get-YamlBlockList $rtLines 'tun' 'route-exclude-address'
     $rtFilter = Get-YamlBlockList $rtLines 'dns' 'fake-ip-filter'
     $rtPolicy = (Get-YamlBlockText $rtLines 'dns' 'nameserver-policy') -join "`n"
-    $okRoute = $ExcludeAddress | Where-Object { $rtExclude -notcontains $_ }
-    $okDns = $RouterDomain | Where-Object { $rtFilter -notcontains "+.$_" -or $rtPolicy -notmatch [regex]::Escape("+.$_") }
-    if ($okRoute -or $okDns) {
-        Write-Warning "[clash] Running config (clash-verge.yaml) is missing: $((@($okRoute) + @($okDns)) -join ', '). Check Verge → Settings → TUN, and that the profile's Merge is enabled."
+    $missingRoute = $ExcludeAddress | Where-Object { $rtExclude -notcontains $_ }
+    $missingDns = $RouterDomain | Where-Object { $rtFilter -notcontains "+.$_" -or $rtPolicy -notmatch [regex]::Escape("+.$_") }
+    if ($missingRoute -or $missingDns) {
+        Write-Warning "[clash] Running config (clash-verge.yaml) is missing: $((@($missingRoute) + @($missingDns)) -join ', '). Check Verge → Settings → TUN, and that the profile's Merge is enabled."
     } else {
         Write-Host '[clash] Running config has the LAN excludes and router DNS policy.'
     }

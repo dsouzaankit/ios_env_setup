@@ -280,6 +280,28 @@ function Get-IphoneLanIpv4 {
     }
 }
 
+# One entry per wifi_dx_common_<model>.py that sets ROUTER_IP: RouterIp, Model, Script
+# (its telnet_reboot_wlan_<model>.py, $null if missing).
+function Get-RouterCommons {
+    param([Parameter(Mandatory = $true)][string] $ScriptsRoot)
+    $out = [System.Collections.Generic.List[object]]::new()
+    if (-not (Test-Path -LiteralPath $ScriptsRoot)) { return @() }
+    foreach ($common in @(Get-ChildItem -LiteralPath $ScriptsRoot -Filter 'wifi_dx_common_*.py' -File -ErrorAction SilentlyContinue)) {
+        $text = Get-Content -LiteralPath $common.FullName -Raw -ErrorAction SilentlyContinue
+        if ([string]::IsNullOrWhiteSpace($text)) { continue }
+        if ($text -notmatch '(?m)^ROUTER_IP\s*=\s*"([^"]+)"') { continue }
+        $routerIp = $Matches[1].Trim()
+        $model = $common.BaseName -replace '^wifi_dx_common_', ''
+        $script = Join-Path $ScriptsRoot ("telnet_reboot_wlan_{0}.py" -f $model)
+        [void]$out.Add([pscustomobject]@{
+                RouterIp = $routerIp
+                Model    = $model
+                Script   = $(if (Test-Path -LiteralPath $script) { $script } else { $null })
+            })
+    }
+    return @($out.ToArray())
+}
+
 function Find-RebootScriptForIp {
     param(
         [Parameter(Mandatory = $true)][string] $PhoneIp,
@@ -289,21 +311,9 @@ function Find-RebootScriptForIp {
     if (-not (Test-Path -LiteralPath $ScriptsRoot)) {
         throw "Router reboot scripts folder not found: $ScriptsRoot"
     }
-    $commons = @(Get-ChildItem -LiteralPath $ScriptsRoot -Filter 'wifi_dx_common_*.py' -File -ErrorAction SilentlyContinue)
-    foreach ($common in $commons) {
-        $text = Get-Content -LiteralPath $common.FullName -Raw -ErrorAction SilentlyContinue
-        if ([string]::IsNullOrWhiteSpace($text)) { continue }
-        if ($text -notmatch '(?m)^ROUTER_IP\s*=\s*"([^"]+)"') { continue }
-        $routerIp = $Matches[1].Trim()
-        if (-not (Test-SameIpv4Subnet -IpA $PhoneIp -IpB $routerIp -PrefixLen $PrefixLen)) { continue }
-        if ($common.BaseName -notmatch '^wifi_dx_common_(.+)$') { continue }
-        $candidate = Join-Path $ScriptsRoot ("telnet_reboot_wlan_{0}.py" -f $Matches[1])
-        if (Test-Path -LiteralPath $candidate) {
-            return [pscustomobject]@{
-                RouterIp = $routerIp
-                Model    = $Matches[1]
-                Script   = $candidate
-            }
+    foreach ($r in @(Get-RouterCommons -ScriptsRoot $ScriptsRoot)) {
+        if ($r.Script -and (Test-SameIpv4Subnet -IpA $PhoneIp -IpB $r.RouterIp -PrefixLen $PrefixLen)) {
+            return $r
         }
     }
     return $null
@@ -391,16 +401,7 @@ function Invoke-RouterWifiRestart {
 
 function Get-KnownRouterIps {
     param([Parameter(Mandatory = $true)][string] $ScriptsRoot)
-    $ips = [System.Collections.Generic.List[string]]::new()
-    if (-not (Test-Path -LiteralPath $ScriptsRoot)) { return @() }
-    foreach ($common in @(Get-ChildItem -LiteralPath $ScriptsRoot -Filter 'wifi_dx_common_*.py' -File -ErrorAction SilentlyContinue)) {
-        $text = Get-Content -LiteralPath $common.FullName -Raw -ErrorAction SilentlyContinue
-        if ([string]::IsNullOrWhiteSpace($text)) { continue }
-        if ($text -match '(?m)^ROUTER_IP\s*=\s*"([^"]+)"') {
-            [void]$ips.Add($Matches[1].Trim())
-        }
-    }
-    return @($ips.ToArray())
+    return @(Get-RouterCommons -ScriptsRoot $ScriptsRoot | ForEach-Object { $_.RouterIp })
 }
 
 function Test-IsKnownRouterIp {
@@ -550,20 +551,10 @@ try {
 
         $candidates = [System.Collections.Generic.List[object]]::new()
         if ($phoneTarget) {
-            [void]$candidates.Add([pscustomobject]@{
-                    RouterIp = $phoneTarget.RouterIp
-                    Model    = $phoneTarget.Model
-                    Script   = $phoneTarget.Script
-                    Role     = 'phone-ap'
-                })
+            [void]$candidates.Add(($phoneTarget | Select-Object RouterIp, Model, Script, @{ n = 'Role'; e = { 'phone-ap' } }))
         }
         if ($pcTarget -and (-not $phoneTarget -or ($pcTarget.RouterIp -ne $phoneTarget.RouterIp))) {
-            [void]$candidates.Add([pscustomobject]@{
-                    RouterIp = $pcTarget.RouterIp
-                    Model    = $pcTarget.Model
-                    Script   = $pcTarget.Script
-                    Role     = 'pc-gateway'
-                })
+            [void]$candidates.Add(($pcTarget | Select-Object RouterIp, Model, Script, @{ n = 'Role'; e = { 'pc-gateway' } }))
         }
 
         $reachable = [System.Collections.Generic.List[object]]::new()
@@ -647,7 +638,7 @@ Phone IP: $(if ($phoneHostIp) { $phoneHostIp } else { '(unknown)' })
 iOS rejoined that SSID (DHCP may change, e.g. .95 -> .29). Stopping this wait and retrying that AP.
 "@ -ForegroundColor Yellow
         }
-        if (-not $gotFresh) {
+        if (-not $gotFresh -and -not $rejoinedSameAp) {
             Write-Warning '[phone-pc-subnet] Timed out waiting for a new phone IP - re-checking.'
         }
         $probe = Resolve-PhoneProbe (Get-IphoneLanIpv4 -PyExe $py -ExcludeIps $excludePcIps)

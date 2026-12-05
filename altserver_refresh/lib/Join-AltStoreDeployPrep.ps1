@@ -57,7 +57,9 @@ function Invoke-IosAltStorePrepChild {
     param(
         [Parameter(Mandatory = $true)][string] $PwshExe,
         [Parameter(Mandatory = $true)][string] $ScriptPath,
-        [string[]] $ExtraArgs = @()
+        [string[]] $ExtraArgs = @(),
+        # Also append the child's output (and a throw) to this log file.
+        [string] $LogFile
     )
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -66,17 +68,20 @@ function Invoke-IosAltStorePrepChild {
         # Write-Host so child stdout is not part of this function's return value
         # (otherwise "$code = Invoke-..." becomes the 'Running (tray): ...' line).
         & $PwshExe -NoProfile -ExecutionPolicy Bypass -File $ScriptPath -NoWaitEnter @ExtraArgs 2>&1 |
-            ForEach-Object { Write-Host ([string]$_) }
+            ForEach-Object {
+                $line = [string]$_
+                Write-Host $line
+                if ($LogFile) { try { Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8 } catch {} }
+            }
         if ($null -ne $LASTEXITCODE) { $code = [int]$LASTEXITCODE }
     } catch {
         $msg = [string]$_.Exception.Message
-        if ($msg -match 'PHONE_PC_SUBNET_EXIT:(\d+)') {
+        if ($msg -match '(?:PHONE_PC_SUBNET|ALTSERVER)_EXIT:(\d+)') {
             return [int]$Matches[1]
         }
-        if ($msg -match 'ALTSERVER_EXIT:(\d+)') {
-            return [int]$Matches[1]
-        }
-        Write-Warning ("[altserver] {0} threw: {1}" -f (Split-Path -Leaf $ScriptPath), $msg)
+        $line = "{0} threw: {1}" -f (Split-Path -Leaf $ScriptPath), $msg
+        Write-Warning "[altserver] $line"
+        if ($LogFile) { try { Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8 } catch {} }
         return 1
     } finally {
         $ErrorActionPreference = $prev
