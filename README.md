@@ -13,7 +13,7 @@ Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once 
 | `Clash/` | Clash Verge / mihomo profiles, plus `Set-ClashLanExceptions.ps1`, which keeps LAN subnets and `routerlogin.net` names out of TUN / fake-IP ([Clash/README.md](Clash/README.md)). Multicast drop is `altserver_refresh/VpnMulticast/`. |
 | `ign/setup-ios-webview-debug.ps1` / `ign/start-ios-webview-debug.ps1` | WKWebView inspector helpers (kit is local under `ign/`, not in this repo) |
 
-Apple iCloud/iTunes installers and `altinstaller/` stay on the machine only (gitignored).
+Apple iCloud/iTunes installers, `altinstaller/`, the `Inspect Setup *.exe` installer and `Quest apks/` stay on the machine only (gitignored).
 
 Not a submodule: keep **one** checkout next to the app repos (`git clone https://github.com/dsouzaankit/ios_env_setup.git env_setup` in their parent folder). The apps look for `..\env_setup`, then `P:\all_scripts\iOS apps\env_setup`.
 
