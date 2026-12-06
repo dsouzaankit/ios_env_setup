@@ -104,6 +104,14 @@ def _log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
+async def _close_quietly(lockdown: Any) -> None:
+    """Close a lockdown client, ignoring any error."""
+    try:
+        await lockdown.close()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _is_network_or_broadcast(ip: str) -> bool:
     parts = ip.split(".")
     if len(parts) != 4 or not all(p.isdigit() for p in parts):
@@ -641,10 +649,7 @@ async def _netmon_wifi_ipv4(seconds: float = 6.0) -> str | None:
             async with DvtProvider(lockdown) as dvt:
                 return await _read(dvt)
         finally:
-            try:
-                await lockdown.close()
-            except Exception:  # noqa: BLE001
-                pass
+            await _close_quietly(lockdown)
     except Exception as exc:  # noqa: BLE001
         _log(f"Network monitor (lockdown) unavailable: {type(exc).__name__}: {exc}")
     return None
@@ -661,10 +666,7 @@ async def _phone_wifi_mac() -> str | None:
         async with DiagnosticsService(lockdown=lockdown) as diag:
             raw = await diag.get_wifi()
     finally:
-        try:
-            await lockdown.close()
-        except Exception:  # noqa: BLE001
-            pass
+        await _close_quietly(lockdown)
     if not isinstance(raw, dict):
         return None
     ch = raw.get("IO80211Channel")
