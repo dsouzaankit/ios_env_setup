@@ -105,10 +105,20 @@ iOS has no "once a day" option for automations, so the shortcut checks a date fi
 2. **Get File** from the **Shortcuts** folder, path `sidestore_last_refresh.txt`, **Error If Not Found** off → **Get Text from Input** (an If can only compare text, not a file).
 3. **If** *Text* **is** *Today*: **Stop This Shortcut**. **End If**.
 4. **Get Network Details** → Wi‑Fi → **Network Name**. **If** it **does not have any value**: **Stop This Shortcut** (a Wi‑Fi join that dropped right away, or a run on cellular). **End If**.
-5. **LocalDevVPN → Control LocalDevVPN** (the app's own action; operation **enable**). Or **Set VPN** → **Connect** → *LocalDevVPN*. Then **Wait** 10–15 s so the tunnel is up before the refresh.
-6. **SideStore → Refresh All Apps** (or **Run Shortcut** → an existing refresh shortcut; leave its output named *Shortcut Result*).
-7. **Text** containing only the *Today* variable (no spaces or new line) → **Save File** with that *Text* as input (newer iOS offers only file-type inputs, so a bare variable isn't selectable; text is saved as a `.txt` file) → **Ask Where to Save** off, **Subpath** `sidestore_last_refresh.txt`, **Overwrite If File Exists** on.
-8. Optional: **Set VPN → Disconnect** *LocalDevVPN*.
+5. **Wait for internet, up to ~2–3 min.** A home router that has just powered up gives Wi‑Fi minutes before it has internet, so the Wi‑Fi join alone doesn't mean SideStore can reach Apple:
+   - **Text** `no` → **Set Variable** *Online*.
+   - **Repeat** `12` times:
+     - **If** *Online* **is not** `yes` (Shortcuts' Repeat has no break, so later rounds skip once online):
+       - **Get Current IP Address**, Type **External** (asks a server on the internet, so it only succeeds once the router is online).
+       - **If** *Current IP Address* **has any value**: **Text** `yes` → **Set Variable** *Online*. **Otherwise**: **Wait** `10` s. **End If**.
+     - **End If**.
+   - **End Repeat**. **If** *Online* **is not** `yes`: **Stop This Shortcut** (no date written, so the next trigger retries). **End If**.
+6. **LocalDevVPN → Control LocalDevVPN** (the app's own action; operation **enable**). Or **Set VPN** → **Connect** → *LocalDevVPN*. Then **Wait** 10–15 s so the tunnel is up before the refresh.
+7. **SideStore → Refresh All Apps** (or **Run Shortcut** → an existing refresh shortcut; leave its output named *Shortcut Result*).
+8. **Text** containing only the *Today* variable (no spaces or new line) → **Save File** with that *Text* as input (newer iOS offers only file-type inputs, so a bare variable isn't selectable; text is saved as a `.txt` file) → **Ask Where to Save** off, **Subpath** `sidestore_last_refresh.txt`, **Overwrite If File Exists** on.
+9. Optional: **Set VPN → Disconnect** *LocalDevVPN*.
+
+**Test step 5 once with no internet** (e.g. unplug the router's internet/WAN cable, Wi‑Fi still up): the run should take ~2 min and stop without refreshing. Not confirmed here: whether **Get Current IP Address** returns nothing offline (the loop works) or ends the run with an error. If it errors, no date is written either, but there is no retry: replace the loop with one **Wait** `120` s.
 
 Run it once by hand and choose **Always Allow** on every prompt (file access, VPN, SideStore). Check that Files → iCloud Drive → Shortcuts → `sidestore_last_refresh.txt` holds today's date, then run it again: it should stop at once. To force a refresh on the same day, delete that file.
 
@@ -120,7 +130,7 @@ Run it once by hand and choose **Always Allow** on every prompt (file access, VP
 | **Save File** input is an action's output renamed *Today* (e.g. the Run Shortcut result) instead of the *Today* variable | The file gets that output (usually empty), never the date. Use the **Text** action from step 7, and rename the other output back. |
 | An older automation runs the plain refresh shortcut | It has no date check: delete it or point it at this shortcut. |
 
-**Exported copies** in [`shortcuts/`](shortcuts/): `Once-a-day.shortcut` (this shortcut as built here: date file `last_refresh.txt`, calls *SideStore Refresh* instead of steps 5–6) and `SideStore Refresh.shortcut` (LocalDevVPN **Control LocalDevVPN** → SideStore **Refresh All Apps** → Control LocalDevVPN **disable**). Same shortcuts as iCloud links (Dec 5, 2026; work only while sharing stays on): [SideStore Refresh](https://www.icloud.com/shortcuts/32b4582313e64d76a958f71a94aec724), [Once-a-day](https://www.icloud.com/shortcuts/37c52ddec9e245ffa580626e59f30d37). On a phone: put both files in iCloud Drive → tap each in Files → **Add Shortcut** (or open the links) — import *SideStore Refresh* first, so the Run Shortcut step finds it by name → open each and re-pick anything shown blank (SideStore's action is tied to the SideStore build's team ID, `com.SideStore.SideStore.<team>`, so on another Apple ID re-add **Refresh All Apps**) → run once by hand for the **Always Allow** prompts.
+**Exported copies** in [`shortcuts/`](shortcuts/): `Once-a-day.shortcut` (this shortcut as built here: date file `last_refresh.txt`, calls *SideStore Refresh* instead of steps 6–7; exported Dec 5, 2026, before step 5's internet wait was added: add it, then re-export) and `SideStore Refresh.shortcut` (LocalDevVPN **Control LocalDevVPN** → SideStore **Refresh All Apps** → Control LocalDevVPN **disable**). Same shortcuts as iCloud links (Dec 5, 2026; work only while sharing stays on): [SideStore Refresh](https://www.icloud.com/shortcuts/32b4582313e64d76a958f71a94aec724), [Once-a-day](https://www.icloud.com/shortcuts/5e0a850f9218452697415b392f423426) (Dec 18, 2026, with the step 5 internet wait). On a phone: put both files in iCloud Drive → tap each in Files → **Add Shortcut** (or open the links) — import *SideStore Refresh* first, so the Run Shortcut step finds it by name → open each and re-pick anything shown blank (SideStore's action is tied to the SideStore build's team ID, `com.SideStore.SideStore.<team>`, so on another Apple ID re-add **Refresh All Apps**) → run once by hand for the **Always Allow** prompts.
 
 To update the copies: Shortcuts → long-press the shortcut → **Share** → **Options** → **Anyone** (signed, imports on any iPhone) → **Save to Files** → iCloud Drive; on the PC copy from `%USERPROFILE%\iCloudDrive` into `shortcuts/` (if a file is missing or stale there, run [`..\icloud\Sync-iCloudDrive.ps1`](../icloud/README.md)). iCloud links (**Copy iCloud Link**) work too, but only while sharing stays on.
 
