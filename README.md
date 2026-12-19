@@ -6,7 +6,7 @@ Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once 
 
 | Path | Role |
 |------|------|
-| `lan/` | Phone Wi‑Fi IPv4 via USB pcapd; phone↔PC subnet align + WifiRestart ([lan/](lan/)) |
+| `lan/` | Phone Wi‑Fi IPv4 over USB (network monitor, then ARP by Wi‑Fi address, then pcapd); phone↔PC subnet align + WifiRestart ([lan/README.md](lan/README.md)) |
 | `altserver_refresh/` | Locate/start AltServer; USB watch; Clash multicast drop. Layout: `lib/`, `sideload/`, `usb/`, `VpnMulticast/` ([altserver_refresh/README.md](altserver_refresh/README.md)). AltStore + AltServer install / refresh guide shared by the apps: [altserver_refresh/ALTSTORE.md](altserver_refresh/ALTSTORE.md) |
 | `sidestore/` | SideStore setup + troubleshooting shared by the sideloaded apps: LocalDevVPN, iloader reinstall / pairing, 0.7.0 errors, the Nov 2026 sign-in 503 workaround, Shortcuts refresh ([sidestore/README.md](sidestore/README.md)). The iloader `.msi` kept there is gitignored. |
 | `ios_3d_loop_segments/` | iPhone Shortcuts for Loop Segments: `Hotspot Screen On.shortcut` (run by its Windows scripts; signed export + iCloud link), `Hotspot Off Unless Held.shortcut` (the same, but run only by the iPhone's unplug automation), import / re-export steps ([ios_3d_loop_segments/README.md](ios_3d_loop_segments/README.md)). |
