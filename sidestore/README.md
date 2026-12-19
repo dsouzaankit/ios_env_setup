@@ -122,7 +122,7 @@ iOS has no "once a day" option for automations, so the shortcut checks a date fi
 
 Run it once by hand and choose **Always Allow** on every prompt (file access, VPN, SideStore). Check that Files → iCloud Drive → Shortcuts → `sidestore_last_refresh.txt` holds today's date, then run it again: it should stop at once. To force a refresh on the same day, delete that file.
 
-**If it refreshes on every run** (first two seen here, Dec 2026):
+**If it refreshes on every run** (first two seen here, Dec 2026; general [debugging tips](../ios_shortcuts/README.md)):
 
 | Mistake | Fix |
 |---------|-----|
