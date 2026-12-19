@@ -55,6 +55,8 @@ Shared setup and troubleshooting for the sideloaded apps that use this repo ([io
 4. **Client Info** → `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`; keep the fetched User Agent → **Save Overrides**.
 5. **Reset adi.pb** with **keep headers** ticked → force-quit → LocalDevVPN on → sign in.
 
+[`anisette-config.json`](anisette-config.json) in this folder keeps the working pair of values from steps 3–4 (`userAgent`, `clientInfo`), to copy from if SideStore loses them. In the JSON, `\/` is just `/`: type a plain `/` in SideStore. If Apple starts refusing these values too, update the file along with step 4.
+
 | Watch out for | Why |
 |---|---|
 | **Reset to Defaults** in Anisette Client Configuration | Puts `macOS;` back → 503 again. Never tap it. |
