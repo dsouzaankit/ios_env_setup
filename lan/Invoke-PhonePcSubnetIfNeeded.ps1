@@ -212,7 +212,7 @@ function Get-PcLanIdentities {
                     Ip           = ([string]$v4.IPAddress).Trim()
                     PrefixLength = $prefix
                     Gateway      = $gw
-                    Adapter      = [string]$cfg.NetAdapter.Name
+                    Adapter      = $adapter
                 })
             }
         }
@@ -501,11 +501,10 @@ try {
             # an already-correct SSID). Soft-fail so Loop Segments recover can wait on :8765.
             Write-Host '[phone-pc-subnet] Wi-Fi associated but no phone host IPv4 from pcapd (phone idle / quiet LAN).' -ForegroundColor Yellow
             Write-Host '[phone-pc-subnet] Skipping WifiRestart of PC gateway — soft exit 4 (recover may wait for :8765).' -ForegroundColor Yellow
-            Exit-WithEnter 4
         } else {
             Write-Host '[phone-pc-subnet] USB iPhone present but no Wi-Fi IPv4 from pcapd.' -ForegroundColor Yellow
-            Exit-WithEnter 4
         }
+        Exit-WithEnter 4
     }
 
     $round = 0

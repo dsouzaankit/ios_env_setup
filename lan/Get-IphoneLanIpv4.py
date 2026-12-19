@@ -139,7 +139,6 @@ def _is_lan_unicast(ip: str) -> bool:
         and not addr.is_link_local
         and not addr.is_multicast
         and not addr.is_reserved
-        and ip != "0.0.0.0"
         and not _is_network_or_broadcast(ip)
     )
 
@@ -305,14 +304,7 @@ def _hints_from_raw_ipv4(data: bytes) -> list[tuple[str, str, bytes | None]]:
         if not pair:
             continue
         src, dst = pair
-        if (
-            _is_lan_unicast(src)
-            or _is_lan_unicast(dst)
-            or _is_likely_router_ip(src)
-            or _is_likely_router_ip(dst)
-            or _is_public_unicast(src)
-            or _is_public_unicast(dst)
-        ):
+        if any(_is_lan_unicast(ip) or _is_public_unicast(ip) for ip in pair):
             return [(src, dst, None)]
     return []
 
@@ -424,24 +416,20 @@ async def _usb_wifi_probe(udid: str, capture_sec: float = 8.0) -> tuple[str | No
         phone_mac = assoc.get("mac") if isinstance(assoc.get("mac"), (bytes, bytearray)) else None
         expected_iface = str(assoc.get("iface") or "en0").strip() or "en0"
         ip: str | None = None
-        src_private: Counter[str] = Counter()
-        src_to_public: Counter[str] = Counter()
-        dst_private: Counter[str] = Counter()
-        wifi_packets = 0
-        wifi_iface_packets = 0
-        total_packets = 0
-        iface_hits: Counter[str] = Counter()
 
         for attempt in range(1, 3):
-            src_private = Counter()
-            src_to_public = Counter()
-            dst_private = Counter()
+            src_private: Counter[str] = Counter()
+            src_to_public: Counter[str] = Counter()
+            dst_private: Counter[str] = Counter()
             mac_src: Counter[str] = Counter()
             wifi_packets = 0
             wifi_iface_packets = 0
             total_packets = 0
-            iface_hits = Counter()
+            iface_hits: Counter[str] = Counter()
             pcap_note = ""
+
+            def _best_so_far() -> str | None:
+                return _best_mac_src(mac_src) or _pick_phone_ip(src_private, src_to_public, dst_private)
 
             try:
                 _log(f"USB pcapd capture up to {int(capture_sec)}s (attempt {attempt}/2)...")
@@ -458,15 +446,12 @@ async def _usb_wifi_probe(udid: str, capture_sec: float = 8.0) -> tuple[str | No
                             key = _iface_key(name, unit)
                             iface_hits[key] += 1
                             on_wifi = _is_wifi_like_iface(name, unit, expected_iface, type_name)
-                            if on_wifi:
-                                wifi_iface_packets += 1
                             if not on_wifi:
-                                best = _best_mac_src(mac_src) or _pick_phone_ip(
-                                    src_private, src_to_public, dst_private
-                                )
+                                best = _best_so_far()
                                 if best and (mac_src or wifi_packets >= 4):
                                     return best
                                 continue
+                            wifi_iface_packets += 1
                             hints = _hints_from_pcapd_packet(pkt)
                             if not hints:
                                 continue
@@ -478,11 +463,9 @@ async def _usb_wifi_probe(udid: str, capture_sec: float = 8.0) -> tuple[str | No
                                         mac_src[src] += 1
                                         return src
                                     continue
-                                if mac_known and src_mac != phone_mac:
+                                if mac_known:
                                     # Another station (often the AP). ARP target may be the phone.
-                                    if _as_phone_ip(dst):
-                                        dst_private[dst] += 1
-                                    elif _is_likely_router_ip(dst):
+                                    if _as_phone_ip(dst) or _is_likely_router_ip(dst):
                                         dst_private[dst] += 1
                                     if _is_likely_router_ip(src):
                                         src_private[src] += 1
@@ -504,15 +487,11 @@ async def _usb_wifi_probe(udid: str, capture_sec: float = 8.0) -> tuple[str | No
                                     return chosen
                             elif src_to_public[chosen] >= 2 or wifi_packets >= 8:
                                 return chosen
-                        return _best_mac_src(mac_src) or _pick_phone_ip(
-                            src_private, src_to_public, dst_private
-                        )
+                        return _best_so_far()
 
                     ip = _as_phone_ip(await asyncio.wait_for(_capture(), timeout=capture_sec))
             except TimeoutError:
-                ip = _best_mac_src(mac_src) or _pick_phone_ip(
-                    src_private, src_to_public, dst_private
-                )
+                ip = _best_so_far()
                 pcap_note = (
                     f"pcapd timeout after {total_packets} packets "
                     f"({wifi_packets} IPv4 / {wifi_iface_packets} frames on {expected_iface}) "
