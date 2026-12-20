@@ -51,18 +51,20 @@ Shared setup and troubleshooting for the sideloaded apps that use this repo ([io
 
 1. **Settings → User Customizations →** **On-Device Anisette** off (on gives `-45063`) → force-quit and reopen SideStore.
 2. **Settings → Anisette Servers →** **jkcoxson** (`https://mac-ani.jkcoxson.com`, a Mac-based server) → **Auto Rotation** off.
-3. **User Customizations → Anisette Client Configuration → Remote Server Sync → Fetch → Save as Overrides.**
-4. **Client Info** → `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`; keep the fetched User Agent → **Save Overrides**.
+3. **User Customizations → Anisette Client Configuration:** enter **User Agent** and **Client Info** from [`anisette-config.json`](anisette-config.json). Don't tap **Fetch** on jkcoxson: on Dec 20, 2026 it returned `macOS;27.0`, the form that gives 503 (in November, Fetch was how these values were first obtained).
+4. Check that **Client Info** reads `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>` → **Save Overrides**.
 5. **Reset adi.pb** with **keep headers** ticked → force-quit → LocalDevVPN on → sign in.
 
-[`anisette-config.json`](anisette-config.json) in this folder keeps the working pair of values from steps 3–4 (`userAgent`, `clientInfo`), to copy from if SideStore loses them. In the JSON, `\/` is just `/`: type a plain `/` in SideStore. If Apple starts refusing these values too, update the file along with step 4.
+[`anisette-config.json`](anisette-config.json) in this folder keeps the working pair of values from steps 3–4 (`userAgent`, `clientInfo`), to copy into SideStore. In the JSON, `\/` is just `/`: type a plain `/` in SideStore. If Apple starts refusing these values too, update the file along with step 4.
 
 | Watch out for | Why |
 |---|---|
 | **Reset to Defaults** in Anisette Client Configuration | Puts `macOS;` back → 503 again. Never tap it. |
+| **Fetch → Save as Overrides** on any server | Saves whatever that server sends. If Client Info then says `macOS;`, change that part to `Mac OS X;` → **Save Overrides**. |
 | Retrying again and again | Each failure is another Apple request; it can add a rate limit on top. |
 | SideStore offers to **revoke** the certificate (after closing a failed login page) | Choose **Continue without revoking**. A certificate exported from SideStore for PC signing ([`../zsign/signing.p12`](../zsign/README.md)) is that same certificate. |
 | `-45061` / `-22410` after the change | **Reset adi.pb** again (keep headers) → reopen → sign in. |
+| `HTTP status -1: not provisioned for this server (-45061); reprovision required: adi_pb is not modern-profile state` (seen here Dec 20, 2026) | The server no longer accepts the `adi.pb` saved on the phone; not an outage. Check steps 1–4, then do step 5 → **Refresh All**. Reset and sign-in fixed it for a user in [SideStore #1833](https://github.com/SideStore/SideStore/issues/1833), on `https://anisette.lillq.me` (third-party, not vetted; the next server to try if jkcoxson still fails); not yet confirmed here. |
 | Refresh: **Could not locate signing certificate** | Long-press the app in **My Apps** → reset its certificate → **Refresh All**. |
 
 ### Reinstall or update SideStore with iloader
