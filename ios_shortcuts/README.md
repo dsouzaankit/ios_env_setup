@@ -9,7 +9,26 @@ General tips, from problems seen with the shortcuts in this repo. The shortcuts 
 3. **Work back from that value**: check that action's input, then the one before it.
 4. **Test every branch**, not just the one that failed.
 5. **Remove the alert** when done, or it interrupts the automation.
-6. **Then test the automation itself** (join the Wi‑Fi, unplug the cable): it may run an older copy of the shortcut.
+6. **Then test the automation itself** (join the Wi‑Fi, unplug the cable): it may run an older copy of the shortcut. An alert waits for a tap, so use a notification here (next section).
+
+## See what an automation read: Show Notification
+
+For a shortcut that works by hand but not from its automation. A notification does not wait for a tap, and it stays in Notification Center with its time.
+
+1. In the **Shortcuts** app, long-press the shortcut > **Edit**.
+2. Search for **Show Notification**, add it, and drag it just above the **If** (not inside it, or it only shows for one branch).
+3. Replace its text with a label and a variable for each value: `Hold: [Hold Until] | Now: [Now]`. For each variable, tap **Select Variable** above the keyboard, then the result under the right action.
+4. Run it once by hand and allow notifications if asked. Check that Settings > Notifications > **Shortcuts** allows them, also on the Lock Screen, and that no Focus hides them.
+5. Set up the real case, then trigger the automation (unplug the cable), with the phone locked or unlocked as it was when it failed. If a file from iCloud is involved, **don't open it in Files first**: that can download the new copy and hide the problem.
+6. Read the notification, and compare its values with what the PC had written **at that time**, not with the file afterwards: it may have changed since.
+7. Remove the action when done.
+
+| Notification | Meaning |
+|---|---|
+| An old value | The phone used an old copy of the file |
+| An empty value | The file could not be read, or the action that makes the value has an empty input |
+| The right values, but the wrong result | The **If** (condition, variables), or something other than this shortcut |
+| None | The automation did not run, runs another shortcut, stopped before this action, or notifications are off |
 
 ## Common causes
 
