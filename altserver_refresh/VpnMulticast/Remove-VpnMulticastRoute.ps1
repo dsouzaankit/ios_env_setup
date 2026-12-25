@@ -10,8 +10,4 @@
 #>
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'Get-VpnMulticast.ps1')
-if (Get-Command Invoke-VpnFixBonjourAfterMulticast -ErrorAction SilentlyContinue) {
-    [void](Invoke-VpnFixBonjourAfterMulticast)
-} else {
-    [void](Invoke-MihomoRemoveMulticastRoute)
-}
+[void](Invoke-VpnFixBonjourAfterMulticast)

@@ -45,8 +45,7 @@ if (-not (Test-Path -LiteralPath $JoinPath)) {
 }
 . $JoinPath
 
-$LogDir = $RefreshRoot
-$LogFile = Join-Path $LogDir 'iphone-usb-altserver.log'
+$LogFile = Join-Path $RefreshRoot 'iphone-usb-altserver.log'
 $script:UsbLogSessionMarker = '==== USB connect '
 
 function Write-UsbLog {
@@ -54,9 +53,6 @@ function Write-UsbLog {
     $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
     Write-Host $line
     try {
-        if (-not (Test-Path -LiteralPath $LogDir)) {
-            New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
-        }
         Add-Content -LiteralPath $LogFile -Value $line -Encoding UTF8
     } catch {}
 }
@@ -182,15 +178,21 @@ function Invoke-UsbAltServerOnPlug {
     Limit-UsbLogSessions -Keep $KeepUsbLogSessions
 }
 
+# True when this process now owns the mutex (also when its last owner died without releasing it).
+function Enter-WatchMutex {
+    param([Parameter(Mandatory = $true)][System.Threading.Mutex] $Mutex)
+    try {
+        return $Mutex.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        return $true
+    }
+}
+
 $mutex = $null
 $owns = $false
 try {
     $mutex = New-Object System.Threading.Mutex($false, 'Local\IosEnvAltServerUsbWatch')
-    try {
-        $owns = $mutex.WaitOne(0)
-    } catch [System.Threading.AbandonedMutexException] {
-        $owns = $true
-    }
+    $owns = Enter-WatchMutex $mutex
     if (-not $owns) {
         $others = $false
         try {
@@ -202,11 +204,7 @@ try {
             exit 0
         }
         Write-UsbLog 'Mutex was held but no watcher process; taking over.'
-        try {
-            $owns = $mutex.WaitOne(0)
-        } catch [System.Threading.AbandonedMutexException] {
-            $owns = $true
-        }
+        $owns = Enter-WatchMutex $mutex
         if (-not $owns) {
             Write-Host '[usb-altserver] Already running.'
             exit 0

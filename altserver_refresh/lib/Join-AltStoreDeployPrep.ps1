@@ -116,11 +116,8 @@ function Invoke-IosAltStoreVpnMdns {
         [void](Invoke-VpnFixBonjourAfterMulticast)
         return
     }
-    $started = $false
-    if (Get-Command Start-VpnMulticastRouteTask -ErrorAction SilentlyContinue) {
-        $started = [bool](Start-VpnMulticastRouteTask)
-    }
-    if (-not $started -and (Get-Command Register-VpnMulticastRouteTask -ErrorAction SilentlyContinue)) {
+    $started = [bool](Start-VpnMulticastRouteTask)
+    if (-not $started) {
         try {
             $mdnsName = Register-VpnMulticastRouteTask
             Write-Host ("[altserver] Registered elevated task {0}" -f $mdnsName)
