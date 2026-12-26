@@ -433,7 +433,7 @@ function Get-KnownRouterIps {
 function Test-IsKnownRouterIp {
     param(
         [Parameter(Mandatory = $true)][string] $Ip,
-        [Parameter(Mandatory = $true)][string[]] $RouterIps
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]] $RouterIps
     )
     foreach ($r in $RouterIps) {
         if ($r -and ($Ip.Trim() -eq $r.Trim())) { return $true }
