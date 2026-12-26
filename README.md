@@ -1,6 +1,6 @@
 # iOS PC env_setup
 
-Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once **next to** the apps that use it (e.g. `P:\all_scripts\iOS apps\env_setup` beside [ios_3d_loop_segments](https://github.com/dsouzaankit/ios_3d_loop_segments) and web_auto_parking); they find it as `..\env_setup`.
+Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once **next to** the apps that use it (e.g. `<parent>\env_setup` beside [ios_3d_loop_segments](https://github.com/dsouzaankit/ios_3d_loop_segments) and web_auto_parking); they find it as `..\env_setup`.
 
 ## Layout
 
@@ -18,7 +18,7 @@ Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once 
 
 Apple iCloud/iTunes installers, `altinstaller/`, the `Inspect Setup *.exe` installer and `Quest apks/` stay on the machine only (gitignored).
 
-Not a submodule: keep **one** checkout next to the app repos (`git clone https://github.com/dsouzaankit/ios_env_setup.git env_setup` in their parent folder). The apps look for `..\env_setup`, then `P:\all_scripts\iOS apps\env_setup`.
+Not a submodule: keep **one** checkout next to the app repos (`git clone https://github.com/dsouzaankit/ios_env_setup.git env_setup` in their parent folder). The apps look for `..\env_setup`; `ios_3d_loop_segments` also finds it through `ENV_SETUP_REPO`, `ALL_SCRIPTS_ROOT` or `all_scripts` on the PC's pCloud drive.
 
 ## Phone LAN (USB)
 

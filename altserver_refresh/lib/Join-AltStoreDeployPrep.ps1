@@ -20,8 +20,8 @@
 
 .EXAMPLE
   $join = @(
-      (Join-Path $ProjectRoot 'env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1')
-      'P:\all_scripts\iOS apps\env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1'
+      (Join-Path (Split-Path -Parent $ProjectRoot) 'env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1')
+      if ($env:ENV_SETUP_REPO) { Join-Path $env:ENV_SETUP_REPO 'altserver_refresh\lib\Join-AltStoreDeployPrep.ps1' }
   ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
   if ($join) { . $join; Invoke-AltStoreDeployPrep }
   # Optional: Invoke-AltStoreDeployPrep -CheckPhoneSubnet

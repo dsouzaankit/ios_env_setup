@@ -72,7 +72,7 @@ Use a **local** work folder, not one on P:. pCloud holds new files while it uplo
 If a USB install stalls right after the "phone has N" line, with no `Signing on this PC…` line and no Python child process, pCloud Drive is stuck on `zsign.exe` here. Even `Test-Path` on it never returns, and the processes stuck on it can't be killed (Task Manager / `Get-CimInstance` still list them, while `Stop-Process` says there is no such process). It looks like a USB wedge, but replugging or restarting the phone does not help. **Fix: restart pCloud Drive** (tray → Exit, start it again), then retry. To check, run this with a timeout:
 
 ```powershell
-$j = Start-Job { Test-Path -LiteralPath $args[0] } -ArgumentList 'P:\all_scripts\iOS apps\env_setup\zsign\zsign.exe'; Wait-Job $j -Timeout 10
+$j = Start-Job { Test-Path -LiteralPath $args[0] } -ArgumentList '<env_setup>\zsign\zsign.exe'; Wait-Job $j -Timeout 10
 ```
 
 If it keeps hanging, copy zsign to a local folder and point the app's config at it (Loop Segments: `zsignExe` in `windows\loop-segments-windows.json`).

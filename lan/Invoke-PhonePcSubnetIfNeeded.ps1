@@ -23,7 +23,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $RebootScriptsRoot = 'P:\all_scripts\5g_router_reboot',
+    # Empty = found by Resolve-RebootScriptsRoot.
+    [string] $RebootScriptsRoot = '',
     [int] $PrefixLength = 0,
     [ValidateRange(2, 60)]
     [int] $PollSec = 5,
@@ -123,6 +124,31 @@ if ($PSVersionTable.PSEdition -ne 'Core' -or [int]$PSVersionTable.PSVersion.Majo
 
 $ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $GetIpPy = Join-Path $ScriptDir 'Get-IphoneLanIpv4.py'
+
+function Resolve-RebootScriptsRoot {
+    # The 5g_router_reboot folder on any PC: $env:ROUTER_REBOOT_REPO, <ALL_SCRIPTS_ROOT>, next to
+    # env_setup or any parent folder, then all_scripts on this PC's pCloud drive (letter from the
+    # registry). Same order as ios_3d_loop_segments' windows\lib\SiblingRepoPath.ps1.
+    # Path.Combine, not Join-Path: Join-Path fails on a drive this PC does not have.
+    $name = '5g_router_reboot'
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    if ($env:ROUTER_REBOOT_REPO) { $candidates.Add($env:ROUTER_REBOOT_REPO) }
+    if ($env:ALL_SCRIPTS_ROOT) { $candidates.Add([System.IO.Path]::Combine($env:ALL_SCRIPTS_ROOT, $name)) }
+    $d = $ScriptDir
+    while ($d) {
+        $candidates.Add([System.IO.Path]::Combine($d, $name))
+        $d = [System.IO.Path]::GetDirectoryName($d)
+    }
+    try {
+        $sync = [string](Get-ItemProperty -Path 'HKCU:\SOFTWARE\pCloud' -Name 'SyncDrive' -ErrorAction Stop).SyncDrive
+        if ($sync.Trim() -match '^([A-Za-z]):') { $candidates.Add("$($Matches[1]):\all_scripts\$name") }
+    } catch {}
+    foreach ($c in $candidates) {
+        if (Test-Path -LiteralPath $c -PathType Container) { return [System.IO.Path]::GetFullPath($c) }
+    }
+    return "$name (not found; set ROUTER_REBOOT_REPO)"
+}
+if ([string]::IsNullOrWhiteSpace($RebootScriptsRoot)) { $RebootScriptsRoot = Resolve-RebootScriptsRoot }
 
 function Get-Py312Launcher {
     $py = Get-Command -Name py.exe -ErrorAction SilentlyContinue

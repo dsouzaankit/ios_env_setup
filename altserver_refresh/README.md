@@ -36,7 +36,7 @@ Bonjour `mobdev2` is **not** used (mDNS is often empty on the same subnet).
 
 It does **not** call `SetWiFiPowerState` (unsupervised phones typically return ErrorCode 14005 / `DMCTunnelErrorDomain`). It does not join an SSID for you.
 
-If the phone is on another subnet, picks `telnet_reboot_wlan_*.py` **only** from `P:\all_scripts\5g_router_reboot` `wifi_dx_common_*.py` `ROUTER_IP` (phone host /24 preferred, then this PC’s gateway). Before telnet it **probes tcp/23 (~1.5s)** on those APs the same way (ICMP ping is not used; a dead `ROUTER_IP` otherwise sits ~60s on WinError 10060). Telnet failure tries the other reachable dx_common AP. Then waits up to **20s** (`-WaitPhoneIpSec`) — the WifiRestart script itself is **~10s**. Same off-subnet after a bounce (DHCP may change, e.g. `.95` → `.29`) **stops that wait early** and retries (up to **3** rounds). A later pcapd miss still uses the **last known phone host IP** (if any) to match dx_common. Rejoining the same SSID often will not put the phone on the PC subnet — forget that network or join the PC’s Wi-Fi if rounds are exhausted.
+If the phone is on another subnet, picks `telnet_reboot_wlan_*.py` **only** from the `5g_router_reboot` folder (`-RebootScriptsRoot`, else `ROUTER_REBOOT_REPO`, `ALL_SCRIPTS_ROOT`, next to `env_setup` or a parent folder, then `all_scripts` on the pCloud drive) `wifi_dx_common_*.py` `ROUTER_IP` (phone host /24 preferred, then this PC’s gateway). Before telnet it **probes tcp/23 (~1.5s)** on those APs the same way (ICMP ping is not used; a dead `ROUTER_IP` otherwise sits ~60s on WinError 10060). Telnet failure tries the other reachable dx_common AP. Then waits up to **20s** (`-WaitPhoneIpSec`) — the WifiRestart script itself is **~10s**. Same off-subnet after a bounce (DHCP may change, e.g. `.95` → `.29`) **stops that wait early** and retries (up to **3** rounds). A later pcapd miss still uses the **last known phone host IP** (if any) to match dx_common. Rejoining the same SSID often will not put the phone on the PC subnet — forget that network or join the PC’s Wi-Fi if rounds are exhausted.
 
 ```powershell
 pwsh -File ..\lan\Invoke-PhonePcSubnetIfNeeded.ps1
@@ -58,8 +58,8 @@ Loop Segments companion/rclone call `windows\lan\Invoke-LoopSegmentsPhoneLanReco
 
 ```powershell
 $join = @(
-    (Join-Path $ProjectRoot 'env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1')
-    'P:\all_scripts\iOS apps\env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1'
+    (Join-Path (Split-Path -Parent $ProjectRoot) 'env_setup\altserver_refresh\lib\Join-AltStoreDeployPrep.ps1')
+    if ($env:ENV_SETUP_REPO) { Join-Path $env:ENV_SETUP_REPO 'altserver_refresh\lib\Join-AltStoreDeployPrep.ps1' }
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 if ($join) { . $join; Invoke-AltStoreDeployPrep }
 # Optional: Invoke-AltStoreDeployPrep -CheckPhoneSubnet
