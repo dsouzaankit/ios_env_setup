@@ -18,7 +18,7 @@ Shared Windows helpers for iOS sideloading / AltServer / phone LAN. Cloned once 
 
 Apple iCloud/iTunes installers, `altinstaller/`, the `Inspect Setup *.exe` installer and `Quest apks/` stay on the machine only (gitignored).
 
-Not a submodule: keep **one** checkout next to the app repos (`git clone https://github.com/dsouzaankit/ios_env_setup.git env_setup` in their parent folder). The apps look for `..\env_setup`; `ios_3d_loop_segments` also finds it through `ENV_SETUP_REPO`, `ALL_SCRIPTS_ROOT` or `all_scripts` on the PC's pCloud drive.
+Not a submodule: keep **one** checkout next to the app repos (`git clone https://github.com/dsouzaankit/ios_env_setup.git env_setup` in their parent folder). The apps look for `..\env_setup`; `ios_3d_loop_segments` and `web_auto_parking` also find it through `ENV_SETUP_REPO`, `ALL_SCRIPTS_ROOT` or `all_scripts` on the PC's pCloud drive.
 
 ## Phone LAN (USB)
 
